@@ -184,5 +184,53 @@ document.addEventListener("change",function(ev){
 render();
 if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){});});}
 </script>
+<style>
+.row{cursor:pointer}
+</style>
+<script>
+(function(){
+var GOAL=4;
+S.hist={};S.day="";
+try{var o=JSON.parse(localStorage.getItem("gym-v3"))||{};S.hist=o.hist||{};S.day=o.day||"";}catch(e){}
+function ymd(x){return x.getFullYear()+"-"+(x.getMonth()+1)+"-"+x.getDate()}
+function today(){return ymd(new Date())}
+function count(t){var n=0,v=0;list(t).forEach(function(e,i){var k=key(t,i);if(S.x[k])return;v++;if(S.d[k])n++;});return{done:n,goal:Math.min(GOAL,v)}}
+function isComplete(t){return (S.hist[today()]||[]).indexOf(t)>-1}
+function mark(t,yes){var a=(S.hist[today()]||[]).filter(function(x){return x!==t});if(yes)a.push(t);if(a.length)S.hist[today()]=a;else delete S.hist[today()];}
+// Checkmarks start fresh each day; history stays
+function newDay(){if(S.day===today())return false;if(S.day)S.d={};S.day=today();save();return true}
+
+// Complete at 4 (or all of them, if a group has fewer)
+allDone=function(t){var c=count(t);if(!c.goal||c.done<c.goal||isComplete(t))return false;mark(t,true);save();return true};
+// Keep the checkmarks after the celebration
+clearGroup=function(){};
+
+var base=render;
+render=function(){
+  base();
+  var t=S.tab,c=count(t),es=S.lang==="es",pct=c.goal?Math.min(1,c.done/c.goal):0,C=2*Math.PI*30;
+  document.querySelector(".hero p").textContent=isComplete(t)
+    ?(es?"Completada hoy, "+c.done+" hechos":"Completed today, "+c.done+" done")
+    :(es?c.done+" de "+c.goal+" ejercicios hechos":c.done+" of "+c.goal+" exercises done");
+  document.querySelectorAll(".ring circle")[1].setAttribute("stroke-dasharray",(C*pct)+" "+C);
+  document.querySelector(".ring b").textContent=Math.round(pct*100)+"%";
+  document.querySelectorAll("#tabs button").forEach(function(b){if(isComplete(+b.dataset.tab))b.append(" ✓");});
+};
+
+document.addEventListener("click",function(){if(newDay())render();},true);
+document.addEventListener("click",function(ev){
+  var b=ev.target.closest("button");
+  if(b){ // unchecking back below the goal removes today's completion
+    var i=b.dataset.done;
+    if(i!==undefined&&!S.d[key(S.tab,i)]){var c=count(S.tab);if(c.done===c.goal-1){mark(S.tab,false);save();render();}}
+    return;
+  }
+  var row=ev.target.closest(".row"),chk=row&&row.querySelector(".chk");
+  if(chk)chk.click(); // tap anywhere on the row to check it
+});
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&newDay())render();});
+newDay();render();
+})();
+</script>
 </body>
 </html>
